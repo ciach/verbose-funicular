@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Garage · Watch preview</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#e9e7df;color:#223332;font:16px/1.45 system-ui,sans-serif}main{max-width:1020px;margin:auto;padding:clamp(20px,5vw,62px)}header{display:flex;align-items:baseline;gap:15px;border-bottom:1px solid #bdc3b9;padding-bottom:15px}h1{font:500 clamp(28px,5vw,48px)/1 Georgia,serif;margin:0;letter-spacing:-.04em}header small{color:#50635a}.layout{display:grid;grid-template-columns:1.35fr 1fr;align-items:center;gap:clamp(24px,5vw,72px);padding:44px 0}.rim{width:min(100%,480px);padding:7px;border-radius:50%;background:linear-gradient(130deg,#9caaa2,#27312d 38%,#161d1b 65%,#859089);box-shadow:0 16px 30px #14252033}.face{container-type:inline-size;aspect-ratio:1;position:relative;overflow:hidden;border-radius:50%;background:#000}.land,.shutter{position:absolute}.land{inset:0;background-size:cover}.shutter{left:0;top:0;width:100%;background-repeat:repeat-y;background-size:100% calc(100cqw / 19)}.face button{position:absolute;left:32.5%;width:35%;height:13.3333%;border:0;border-radius:100px;font:500 5.2083cqw system-ui;color:#f4f5f6;background:transparent var(--skin) center/100% 100% no-repeat;--skin:url('../watch/assets/active-max/controls/graphite.png');--pressed:url('../watch/assets/active-max/controls/graphite-pressed.png')}
+.face button:active{background-image:var(--pressed)}
+#up{top:26.6667%}#stop{top:43.3333%;--skin:url('../watch/assets/active-max/controls/garnet.png');--pressed:url('../watch/assets/active-max/controls/garnet-pressed.png');color:#ffb1a7}#down{top:60%}
+.dot{position:absolute;left:70.8333%;top:48.125%;width:3.75%;aspect-ratio:1;background:#57ff9d;border-radius:50%;box-shadow:0 0 0 1.04167cqw #141b20,0 0 0 1.45833cqw #9ba5a9}
+button,input,select{font:inherit}button,select{cursor:pointer}fieldset{border:0;margin:0 0 24px;padding:0}legend{font-weight:650;margin-bottom:9px}.group{display:flex;flex-wrap:wrap;gap:5px}.group button, select{border-radius:8px;padding:8px 12px;background:transparent;border:1px solid #a4afa6;color:inherit}.group button[aria-pressed=true]{background:#25463b;color:white;border-color:#25463b}#slider{margin:16px 0 0;width:100%;accent-color:#305948}output{display:block;font-size:14px;margin-top:3px;color:#465e52}.note{font-size:14px;color:#465e52}button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #b56a16;outline-offset:2px}@media(max-width:680px){.layout{grid-template-columns:1fr;padding:22px 0}.rim{margin:auto;width:min(90%,420px)}fieldset{margin-bottom:16px}}
+
+.face button i{display:none}
+.face:not([data-style="original"]) button{display:flex;align-items:center;justify-content:center;gap:2cqw;padding:0;transition:transform 80ms;line-height:1}
+.face:not([data-style="original"]) button:active{transform:translateY(.6cqw) scale(.96);filter:brightness(.85)}
+.face:not([data-style="original"]) i{display:block;width:3.1cqw;height:3.1cqw;box-sizing:border-box;border-top:.72cqw solid currentColor;border-left:.72cqw solid currentColor;transform:translateY(.6cqw) rotate(45deg)}
+.face:not([data-style="original"]) #down i{transform:translateY(-.6cqw) rotate(225deg)}
+.face:not([data-style="original"]) #stop i{border:0;border-radius:.55cqw;background:currentColor;transform:none}
+.face[data-style="capsules"] button{background:#20343a;color:#f3f6f4;border:1px solid #9cafab;box-shadow:0 .6cqw 1cqw #07101566}
+.face[data-style="capsules"] #stop{background:#723e3b;color:#fff2e7;border-color:#c6948c}
+.face[data-style="round"] button{left:41%;width:18%;height:18%;background:linear-gradient(145deg,#435257,#1c292e);border:1px solid #93a6a7;box-shadow:0 .8cqw 1.3cqw #10171970}
+.face[data-style="round"] button span,.face[data-style="rocker"] #up span,.face[data-style="rocker"] #down span{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+.face[data-style="round"] button i{width:4.8cqw;height:4.8cqw}
+.face[data-style="round"] #up{top:19%}.face[data-style="round"] #stop{top:41%;background:#713a3b;color:#ffe5d9}.face[data-style="round"] #down{top:63%}
+.face[data-style="rocker"]::after{content:"";position:absolute;pointer-events:none;left:36%;top:19.5%;width:28%;height:61%;border-radius:14cqw;background:#151e20;border:1px solid #788685;box-shadow:0 1cqw 2cqw #08131280}
+.face[data-style="rocker"] button{z-index:1;left:37.5%;width:25%;height:18%;border-radius:2cqw;background:linear-gradient(#495451,#343e3c)}
+.face[data-style="rocker"] #up{top:21%;border-radius:13cqw 13cqw 2cqw 2cqw}
+.face[data-style="rocker"] #stop{top:41%;background:#563536;color:#ffd8cd;font-size:4.2cqw}
+.face[data-style="rocker"] #down{top:61%;border-radius:2cqw 2cqw 13cqw 13cqw}
+/* Use the same printed key faces as the installed watch. */
+.face[data-style="rocker"] button i{display:none}
+.face[data-style="rocker"] #stop span{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+.face[data-style="rocker"] #up{background:transparent url(../watch/assets/active-max/controls/rocker-up.png) center/100% 100% no-repeat}
+.face[data-style="rocker"] #up:active{background-image:url(../watch/assets/active-max/controls/rocker-up-pressed.png);transform:none;filter:none}
+.face[data-style="rocker"] #stop{background:transparent url(../watch/assets/active-max/controls/rocker-stop.png) center/100% 100% no-repeat}
+.face[data-style="rocker"] #stop:active{background-image:url(../watch/assets/active-max/controls/rocker-stop-pressed.png);transform:none;filter:none}
+.face[data-style="rocker"] #down{background:transparent url(../watch/assets/active-max/controls/rocker-down.png) center/100% 100% no-repeat}
+.face[data-style="rocker"] #down:active{background-image:url(../watch/assets/active-max/controls/rocker-down-pressed.png);transform:none;filter:none}
+</style>
+<main><header><h1>Garage</h1><small>Watch preview</small></header><div class="layout"><div class="rim"><div class="face" data-style="rocker" aria-label="Simulated watch"><div class="land"></div><div class="shutter"></div><button id="up"><i aria-hidden="true"></i><span>Up</span></button><button id="stop"><i aria-hidden="true"></i><span>Stop</span></button><button id="down"><i aria-hidden="true"></i><span>Down</span></button><span class="dot"></span></div></div>
+<section><fieldset><legend>Button style</legend><div class="group">
+<button data-style="rocker" aria-pressed="true">Rocker</button>
+<button data-style="round" aria-pressed="false">Round keys</button>
+<button data-style="capsules" aria-pressed="false">Labeled capsules</button>
+<button data-style="original" aria-pressed="false">Beveled</button>
+</div></fieldset><fieldset><legend>Door position</legend><div class="group"><button data-pos="0">Closed</button><button data-pos="50">Half open</button><button data-pos="100">Open</button><button data-pos="-1">Unknown</button></div><input id="slider" type="range" min="0" max="100" value="50" aria-label="Simulated opening percentage"><output for="slider"></output></fieldset>
+<fieldset><legend><label for="light">Lighting</label></legend><select id="light"><option value="auto">Local time</option><option value="day" selected>Daylight</option><option value="twilight">Dawn / dusk</option><option value="night">Night</option></select></fieldset>
+<p class="note">Try Up, Stop, and Down on the watch face. All movement here is simulated.</p></section></div></main>
+<script>
+const $=s=>document.querySelector(s), buttons=[...document.querySelectorAll('[data-pos]')];
+const styles=document.querySelectorAll('button[data-style]');
+for(const choice of styles){
+ choice.onclick=()=>{
+  $('.face').dataset.style=choice.dataset.style;
+  for(const option of styles)option.setAttribute('aria-pressed',String(option===choice));
+ };
+}
+const assets='../watch/assets/active-max/scene/';
+let position=50, frame=0;
+function draw(){
+ const h=new Date().getHours();
+ const light=$('#light').value==='auto'?(h<5||h>=21?'night':h<8||h>=17?'twilight':'day'):$('#light').value;
+ const unknown=position===null;
+ $('.land').style.backgroundImage='url('+assets+(unknown?'unknown':light)+'.png)';
+ $('.shutter').style.backgroundImage='url('+assets+'slat-'+light+'.png)';
+ $('.shutter').style.height=(unknown?0:100-position)+'%';
+ $('#slider').disabled=unknown;
+ if(!unknown)$('#slider').value=position;
+ $('output').value=unknown?'Position unavailable':Math.round(position)+'% open';
+ buttons.forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.pos)===(position??-1))));
+}
+function stop(){cancelAnimationFrame(frame)}
+function move(target){stop();if(position===null)return;const start=performance.now(),from=position;function step(t){const delta=(t-start)/150;position=target>from?Math.min(target,from+delta):Math.max(target,from-delta);draw();if(position!==target)frame=requestAnimationFrame(step)}frame=requestAnimationFrame(step)}
+buttons.forEach(b=>b.onclick=()=>{stop();position=Number(b.dataset.pos)<0?null:Number(b.dataset.pos);draw()});
+$('#slider').oninput=e=>{stop();position=Number(e.target.value);draw()};
+$('#light').onchange=draw;$('#up').onclick=()=>move(100);$('#down').onclick=()=>move(0);$('#stop').onclick=stop;draw();
+</script></html>

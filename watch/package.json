@@ -1,0 +1,19 @@
+{
+  "name": "garage-watch",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Amazfit Active Max garage control prototype",
+  "scripts": {
+    "build": "zeus build",
+    "preview": "zeus preview",
+    "dev": "zeus dev",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "dependencies": {
+    "@zeppos/zml": "0.0.43"
+  },
+  "devDependencies": {
+    "@zeppos/zeus-cli": "1.10.2"
+  }
+}

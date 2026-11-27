@@ -1,0 +1,17 @@
+{
+  "result": {
+    "category": "cl",
+    "functions": [
+      {"code": "control", "type": "Enum", "values": "{\"range\":[\"open\",\"stop\",\"close\",\"continue\"]}"},
+      {"code": "percent_control", "type": "Integer", "values": "{\"unit\":\"%\",\"min\":0,\"max\":100,\"scale\":0,\"step\":1}"}
+    ],
+    "status": [
+      {"code": "control", "type": "Enum", "values": "{\"range\":[\"open\",\"stop\",\"close\",\"continue\"]}"},
+      {"code": "percent_control", "type": "Integer", "values": "{\"unit\":\"%\",\"min\":0,\"max\":100,\"scale\":0,\"step\":1}"},
+      {"code": "percent_state", "type": "Integer", "values": "{\"unit\":\"%\",\"min\":0,\"max\":100,\"scale\":0,\"step\":1}"},
+      {"code": "work_state", "type": "Enum", "values": "{\"range\":[\"opening\",\"closing\"]}"},
+      {"code": "fault", "type": "Bitmap", "values": "{\"label\":[\"motor_fault\"]}"}
+    ]
+  },
+  "success": true
+}

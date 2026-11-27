@@ -1,0 +1,31 @@
+services:
+  - type: web
+    name: garage-watch-bridge
+    runtime: docker
+    region: frankfurt
+    plan: starter
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    numInstances: 1
+    healthCheckPath: /healthz
+    disk:
+      name: command-journal
+      mountPath: /data
+      sizeGB: 1
+    envVars:
+      - key: PORT
+        value: "8080"
+      - key: GARAGE_MODE
+        value: tuya
+      - key: GARAGE_LIVE_COMMANDS_ENABLED
+        value: "false"
+      - key: TUYA_BASE_URL
+        value: https://openapi.tuyaeu.com
+      - key: GARAGE_APP_TOKEN
+        sync: false
+      - key: TUYA_CLIENT_ID
+        sync: false
+      - key: TUYA_CLIENT_SECRET
+        sync: false
+      - key: TUYA_DEVICE_ID
+        sync: false

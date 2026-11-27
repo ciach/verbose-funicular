@@ -1,0 +1,26 @@
+services:
+  garage-api:
+    build: ./backend
+    env_file:
+      - ./backend/.env
+    environment:
+      GARAGE_JOURNAL_PATH: /data/requests.sqlite3
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - garage-journal:/data
+    restart: unless-stopped
+    init: true
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=3).read()"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+volumes:
+  garage-journal:
