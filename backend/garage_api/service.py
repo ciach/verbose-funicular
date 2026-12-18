@@ -16,7 +16,7 @@ REQUEST_DEADLINE_SECONDS = 9.0
 
 
 class Provider(Protocol):
-    async def snapshot(self) -> tuple[bool | None, list[dict[str, Any]]]: ...
+    async def snapshot(self, *, fresh_online: bool = False) -> tuple[bool | None, list[dict[str, Any]]]: ...
     async def send(self, commands: list[dict]) -> None: ...
     async def close(self) -> None: ...
 
@@ -95,7 +95,7 @@ class MockProvider:
             self.position = max(self.target, self.position - step)
         self.last_tick = now
 
-    async def snapshot(self) -> tuple[bool, list[dict]]:
+    async def snapshot(self, *, fresh_online: bool = False) -> tuple[bool, list[dict]]:
         self._tick()
         stamp = int(time.time() * 1000)
         properties = [
@@ -134,9 +134,9 @@ class GarageService:
         self._stop_waiters = 0
         self._last_movement = -math.inf
 
-    async def status(self) -> GarageStatus:
+    async def status(self, *, fresh_online: bool = False) -> GarageStatus:
         async with asyncio.timeout(REQUEST_DEADLINE_SECONDS):
-            online, properties = await self.provider.snapshot()
+            online, properties = await self.provider.snapshot(fresh_online=fresh_online)
         return build_status(self.settings, online, properties)
 
     def _result(self, request: CommandRequest, accepted: bool, message: str, *, duplicate: bool = False) -> CommandResult:
@@ -207,7 +207,7 @@ class GarageService:
         async with self._movement_lock:
             generation = self._stop_generation
             try:
-                snapshot = await self.status()
+                snapshot = await self.status(fresh_online=True)
             except (TuyaError, TimeoutError):
                 return 502, self._result(request, False, "Status check failed; movement was not sent.")
             if snapshot.online is not True:

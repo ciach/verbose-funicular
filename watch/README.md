@@ -6,7 +6,7 @@ the Zepp settings page. Tuya credentials remain on the Python server.
 ## Build and install
 
 Use Node.js 22 for this pinned Zeus CLI release. The source was built successfully
-with Node 22.23.5 and `@zeppos/zeus-cli` 1.10.2. Node 24 hit a dependency loader error
+with Node 22.24.0 and `@zeppos/zeus-cli` 1.10.2. Node 24 hit a dependency loader error
 in this environment, so it is not the validated build runtime.
 
 ```bash
@@ -17,7 +17,7 @@ npm run build
 npm run preview
 ```
 
-The manifest includes placeholder app ID `1000001`; replace it with an ID allocated
+The manifest uses app ID `1138076`. Only change it if a different ID was allocated
 to your own Mini App at https://developer.zepp.com/ before installing or publishing.
 Your Zepp developer account is separate from the Tuya developer account.
 
@@ -40,7 +40,7 @@ On the phone, set **Garage settings → Door background → Fully closed percent
 
 ## Behavior
 
-- Up, Stop and Down send their commands on the first tap. Opening the screen reads status, then the watch checks again every 30 seconds while idle.
+- Up, Stop and Down send their commands on the first tap. Opening the screen reads status, then the watch checks every 15 seconds until two minutes of inactivity. Tap the reported value to resume. After commands, reads start immediately and repeat two seconds after responses for 45 seconds.
 - STOP is a separate request and remains usable while a movement request is pending.
   It is a network control, not a hardwired emergency stop or a guarantee that a
   physical door has stopped. Local door controls remain the authoritative fallback.
@@ -60,8 +60,8 @@ On the phone, set **Garage settings → Door background → Fully closed percent
 
 Node tests cover configuration validation, the actual Side Service request handler,
 timeouts/no retries, single-tap movement, mode checks, command ordering and STOP overlap.
-All 16 tests pass. The official `zeus build` completed successfully and generated
-the prototype `.zab` archive in `dist/`, using the placeholder app ID. This verifies
+All 25 tests pass. The official `zeus build` completed successfully and generated
+the 0.2.0 `.zab` archive in `dist/`. This verifies
 bundling, QuickJS compilation and manifest compatibility. Real Bluetooth, phone background behavior,
 settings UI and screen rendering still require a paired Active Max hardware test.
 

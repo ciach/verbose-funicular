@@ -24,7 +24,11 @@ export class GarageController {
     this.disposed = false
     this.lastCommandAt = 0
     this.operationSequence = 0
+    this.activeUntil = now() + 120000
+    this.fastUntil = 0
+    this.nextRead = 0
     this.state = {
+      checkedAt: null, before: null, action: null, phase: null,
       remote: null, message: 'Connecting through phone...',
       movementBusy: false, commandRejected: false, travel: null,
       stopBusy: false, refreshBusy: false, uncertain: false, connectionError: false,
@@ -40,48 +44,83 @@ export class GarageController {
       (remote.mode === 'mock' || remote.live_commands_enabled)
   }
 
+  tick() {
+    const now = this.now()
+    if (this.state.travel && now >= this.state.travel.until) this.state.travel = null
+    if (now < this.activeUntil && now >= this.nextRead) return this.refresh()
+  }
+
+  resume() {
+    this.activeUntil = this.now() + 120000
+    return this.refresh()
+  }
+
   async refresh() {
-    if (this.disposed || this.state.refreshBusy || this.state.movementBusy || this.state.stopBusy || this.state.uncertain) return
+    const state = this.state
+    if (this.disposed || state.refreshBusy || state.phase === 'sending' || state.uncertain) return
     const operation = this.operationSequence
-    this.state.refreshBusy = true
-    if (!this.state.remote) this.state.message = 'Reading reported status...'
+    state.refreshBusy = true
+    if (!state.remote) state.message = 'Reading reported status...'
     this.emit()
     try {
       const reply = await this.request({ method: 'GARAGE_STATUS' }, { timeout: BLE_TIMEOUT_MS })
       if (this.disposed || operation !== this.operationSequence) return
-      if (!reply || !reply.ok) throw new Error(reply && reply.error ? reply.error.message : 'Phone connection unavailable.')
-      this.state.remote = validateStatus(reply.data)
-      this.state.commandRejected = false
-      this.state.connectionError = false
-      const travel = this.state.travel
-      if (travel) {
-        const now = this.now()
-        const remote = this.state.remote
-        const report = doorScene(this.state, now, this.lastCommandAt)
-        const stamp = Date.parse(remote.observed_at)
-        if (!remote.online || remote.motor_fault || remote.mode !== travel.mode || now >= travel.until) {
-          this.state.travel = null
-        } else if (report.slats !== null && stamp > travel.stamp) {
-          const endpoint = travel.action === 'open' ? 0 : 19
-          this.state.travel = travel.action === 'stop' || report.slats === endpoint ? null
-            : { ...travel, start: report.slats, from: now, stamp }
-        }
-      }
-      const remote = this.state.remote
-      this.state.message = remote.motor_fault ? 'Motor reports a fault.'
-          : remote.online !== true ? 'Motor offline or unreachable.'
-          : remote.mode === 'mock' ? 'Demo only. No physical movement.'
-          : !remote.live_commands_enabled ? 'Live controls disabled on server.'
-          : 'Ready'
-    } catch (error) {
+      if (!reply || !reply.ok) throw new Error('Status unavailable')
+      this.applyStatus(validateStatus(reply.data))
+    } catch (_) {
       if (!this.disposed && operation === this.operationSequence) {
-        this.state.travel = null
-        this.state.connectionError = true
-        this.state.message = error.message || 'Phone connection unavailable.'
+        state.travel = null
+        state.connectionError = true
       }
     } finally {
-      this.state.refreshBusy = false
-      this.emit()
+      if (!this.disposed && operation === this.operationSequence) {
+        state.refreshBusy = false
+        const now = this.now()
+        this.nextRead = now + (now + 2000 <= this.fastUntil ? 2000 : 15000)
+        this.emit()
+      }
+    }
+  }
+
+  applyStatus(remote) {
+    const now = this.now()
+    const state = this.state
+    const previous = state.remote
+    const stamp = Date.parse(remote.observed_at)
+    // Discard invalid dates permanently, even if the watch clock later catches up.
+    if (!(stamp > 0 && stamp <= now) || remote.position_percent === null) {
+      remote.observed_at = null
+      remote.status_fresh = false
+    }
+    if (previous && previous.mode !== remote.mode) {
+      state.action = state.phase = state.travel = state.before = null
+      state.commandRejected = false
+      this.lastCommandAt = 0
+    } else if (previous && previous.observed_at &&
+               (!remote.observed_at || stamp < Date.parse(previous.observed_at))) {
+      // Keep the position only. Faults and availability always come from this read.
+      remote.position_percent = previous.position_percent
+      remote.observed_at = previous.observed_at
+      remote.status_fresh = false
+    }
+    state.remote = remote
+    state.checkedAt = now
+    state.connectionError = false
+    const observed = Date.parse(remote.observed_at)
+    if (state.phase === 'accepted' && observed > this.lastCommandAt) {
+      state.phase = 'reported'
+      state.message = 'Newer position reported'
+    }
+    if (!state.action) state.message = remote.mode === 'mock' ? 'Demo only' : 'Ready'
+    const travel = state.travel
+    if (!travel) return
+    const report = doorScene(state, now, this.lastCommandAt)
+    if (!remote.online || remote.motor_fault || now >= travel.until) {
+      state.travel = null
+    } else if (observed > travel.stamp) {
+      const endpoint = travel.action === 'open' ? 0 : 19
+      state.travel = travel.action === 'stop' || report.slats === null || report.slats === endpoint ? null
+        : { ...travel, start: report.slats, from: now, stamp: observed }
     }
   }
 
@@ -104,6 +143,12 @@ export class GarageController {
       return
     }
     const now = this.now()
+    this.activeUntil = now + 120000
+    this.state.before = this.state.remote.position_percent
+    this.state.action = action
+    this.state.phase = 'sending'
+    // The pre-command read belongs to the old operation and cannot delay this one.
+    this.state.refreshBusy = false
     const prior = watchScene(this.state, now, this.lastCommandAt)
     // With no calibrated reading the midpoint is illustrative, never measured.
     this.state.travel = stop && prior.slats === null ? null : {
@@ -122,33 +167,32 @@ export class GarageController {
         method: 'GARAGE_COMMAND',
         params: { action, request_id: requestId(this.now()), expected_mode: expectedMode, issued_at_ms: this.now() },
       }, { timeout: BLE_TIMEOUT_MS })
-      if (this.disposed) return
-      if (!reply || !reply.ok) {
-        const failure = reply && reply.error
-        if (!failure || failure.outcome_unknown) {
-          this.state.uncertain = true
-          this.state.message = currentOperation === this.operationSequence && failure ? failure.message : 'Result unknown. Check door; then reopen Garage.'
-        } else if (currentOperation === this.operationSequence) {
-          this.state.commandRejected = true
-          this.state.message = failure.message
-        }
-      } else if (currentOperation === this.operationSequence) {
-        this.state.commandRejected = !reply.data.accepted
-        this.state.message = reply.data.accepted
-          ? (reply.data.mode === 'mock' ? 'Demo ' : '') + action + ' accepted.\nPosition not confirmed.'
-          : 'Command not accepted.'
-        // Acknowledgement never alters the last observed position or movement.
+      if (this.disposed || currentOperation !== this.operationSequence) return
+      if (!reply || (!reply.ok && (!reply.error || reply.error.outcome_unknown))) {
+        this.state.uncertain = true
+      } else if (!reply.ok || !reply.data.accepted) {
+        this.state.commandRejected = true
+        this.state.phase = 'rejected'
+        this.state.message = action + ' rejected'
+      } else {
+        this.state.phase = 'accepted'
+        this.state.message = action + ' accepted - waiting for report'
       }
     } catch (_) {
-      if (!this.disposed) {
-        this.state.uncertain = true
-        this.state.message = 'Result unknown.\nCheck door; then reopen Garage.'
-      }
+      if (!this.disposed && currentOperation === this.operationSequence) this.state.uncertain = true
     } finally {
-      if (this.state.uncertain || this.state.commandRejected) this.state.travel = null
       if (stop) this.state.stopBusy = false
       else this.state.movementBusy = false
-      this.emit()
+      if (!this.disposed && currentOperation === this.operationSequence) {
+        if (this.state.uncertain) {
+          this.state.phase = 'unknown'
+          this.state.message = 'Check door and reopen app'
+        }
+        if (this.state.uncertain || this.state.commandRejected) this.state.travel = null
+        this.fastUntil = this.now() + 45000
+        this.emit()
+        this.refresh()
+      } else this.emit()
     }
   }
 

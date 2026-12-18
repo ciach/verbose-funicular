@@ -22,7 +22,7 @@ test('Up and Down each send one command on the first tap in the displayed mode',
   assert.deepEqual(requests.map(r => r.method), ['GARAGE_STATUS'])
   await controller.move('open')
   await controller.move('close')
-  assert.deepEqual(requests.slice(1).map(r => [r.params.action, r.params.expected_mode]),
+  assert.deepEqual(requests.slice(1).filter(r => r.params).map(r => [r.params.action, r.params.expected_mode]),
     [['open', 'mock'], ['close', 'mock']])
   assert.equal(controller.state.remote.position_percent, 10)
 })

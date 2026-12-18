@@ -1,9 +1,10 @@
 from __future__ import annotations
 
 import hmac
+import time
 from contextlib import asynccontextmanager
 
-from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -29,7 +30,7 @@ def create_app(settings: Settings | None = None, provider: Provider | None = Non
             await provider.close()
             journal.close()
 
-    app = FastAPI(title="Garage Watch API", version="0.1.0", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+    app = FastAPI(title="Garage Watch API", version="0.2.0", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
     app.state.garage = service
     bearer = HTTPBearer(auto_error=False)
 
@@ -52,9 +53,12 @@ def create_app(settings: Settings | None = None, provider: Provider | None = Non
         return {"status": "ok", "mode": settings.mode}
 
     @app.get("/api/v1/garage", response_model=GarageStatus, dependencies=[Depends(authenticated)])
-    async def status():
+    async def status(response: Response):
+        started = time.monotonic()
         try:
-            return await service.status()
+            result = await service.status()
+            response.headers["Server-Timing"] = f"garage;dur={(time.monotonic() - started) * 1000:.1f}"
+            return result
         except (TuyaError, TimeoutError):
             raise HTTPException(502, "Garage status is unavailable; no fresh state is confirmed.") from None
 

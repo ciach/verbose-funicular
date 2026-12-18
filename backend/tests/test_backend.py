@@ -53,7 +53,7 @@ class FakeProvider:
             {"code": "fault", "value": 0, "time": int(time.time() * 1000)},
         ]
 
-    async def snapshot(self):
+    async def snapshot(self, *, fresh_online=False):
         return self.online, self.properties
 
     async def send(self, commands):
@@ -179,6 +179,7 @@ class RouteTests(unittest.TestCase):
             self.assertFalse(status.json()["live_commands_enabled"])
             self.assertIn("queried_at", status.json())
             self.assertEqual(status.headers["cache-control"], "no-store")
+            self.assertRegex(status.headers["server-timing"], r"^garage;dur=\d+\.\d$")
             sent = client.post("/api/v1/garage/commands", headers=headers, json={"action": "open", "expected_mode": "mock", "request_id": str(uuid4())})
             self.assertEqual(sent.status_code, 200)
             self.assertTrue(sent.json()["accepted"])
@@ -301,7 +302,7 @@ class ServiceTests(unittest.IsolatedAsyncioTestCase):
     async def test_stop_fences_earlier_movement_preflight(self):
         started, resume = asyncio.Event(), asyncio.Event()
 
-        async def delayed_snapshot():
+        async def delayed_snapshot(*, fresh_online=False):
             started.set()
             await resume.wait()
             return True, self.provider.properties
@@ -383,6 +384,36 @@ class ServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(code, 503)
         self.assertTrue(duplicate.duplicate)
         self.assertEqual(len(self.provider.sent), 1)
+
+
+    async def test_poll_reuses_online_only_and_movement_rechecks_device(self):
+        calls = []
+        online = True
+
+        async def request(method, path):
+            self.assertEqual(method, "GET")
+            calls.append(path)
+            if path.endswith("/shadow/properties"):
+                return {"properties": self.provider.properties}
+            return {"is_online": online}
+
+        client = TuyaClient(self.config)
+        self.addAsyncCleanup(client.close)
+        client.request = request
+        service = GarageService(self.config, client, self.journal)
+        self.assertEqual((await service.status()).position_percent, 35)
+        self.provider.properties[0]["value"] = 59
+        self.assertEqual((await service.status()).position_percent, 59)
+        self.assertEqual(len(calls), 3)
+        online = False
+        code, result = await service.command(command())
+        self.assertEqual(code, 409)
+        self.assertFalse(result.accepted)
+        self.assertEqual(len(calls), 5)
+        client._online_until = 0
+        online = True
+        self.assertTrue((await service.status()).online)
+        self.assertEqual(len(calls), 7)
 
 
 class TuyaTransportTests(unittest.IsolatedAsyncioTestCase):

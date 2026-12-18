@@ -3,7 +3,7 @@ import { BasePage } from '@zeppos/zml/base-page'
 import { setTimeout as setWatchTimeout, clearTimeout as clearWatchTimeout } from '@zos/timer'
 import { GarageController } from '../lib/controller.js'
 
-import { lighting, watchScene } from '../lib/scene.js'
+import { feedback, lighting, watchScene } from '../lib/scene.js'
 
 const muted = 0x82878b
 const dot = { x: 340, y: 231, w: 18, h: 18, radius: 9 }
@@ -40,11 +40,28 @@ Page(BasePage({
     this.slats = Array.from({ length: 19 }, (_, n) => createWidget(widget.IMG, {
       x: 0, y: Math.floor(n * 480 / 19), src: 'scene/slat-day.png',
     }))
-    this.reportBadge = createWidget(widget.FILL_RECT, { x: 105, y: 43, w: 270, h: 32, radius: 16, color: 0x182629 })
-    this.reportLabel = createWidget(widget.TEXT, {
-      x: 105, y: 43, w: 270, h: 32, text: 'Last report', color: 0xffffff, text_size: 20,
-      align_h: align.CENTER_H, align_v: align.CENTER_V,
-    })
+    const panel = (x, y, w, h) => createWidget(widget.FILL_RECT, { x, y, w, h, radius: 12, color: 0x132024 })
+    const line = (x, y, w, h, size, color, background = true) => {
+      if (background) panel(x, y, w, h)
+      return createWidget(widget.TEXT, {
+        x, y, w, h, text: '', color, text_size: size,
+        align_h: align.CENTER_H, align_v: align.CENTER_V,
+      })
+    }
+    this.lines = {
+      report: createWidget(widget.BUTTON, {
+        x: 122, y: 33, w: 236, h: 36, radius: 18, text: '', text_size: 21,
+        color: 0xffffff, normal_color: 0x182629, press_color: 0x385459,
+        click_func: () => this.controller.resume(),
+      }),
+      before: line(113, 69, 254, 24, 17, 0xb8d3d8),
+      message: line(85, 388, 310, 28, 17, 0xffffff),
+      ages: line(119, 416, 242, 24, 16, 0xb8d3d8),
+    }
+    this.estimateBackground = panel(28, 225, 125, 30)
+    this.estimate = line(28, 225, 125, 30, 18, 0xffce81, false)
+    this.estimate.setProperty(prop.TEXT, 'Estimated')
+    this.lastText = {}
     createWidget(widget.FILL_RECT, { x: 173, y: 94, w: 134, h: 292, radius: 67, color: 0x788685 })
     createWidget(widget.FILL_RECT, { x: 174, y: 95, w: 132, h: 290, radius: 66, color: 0x151e20 })
     button(101, 'up', () => this.controller.move('open'))
@@ -54,27 +71,29 @@ Page(BasePage({
     createWidget(widget.FILL_RECT, { x: 335, y: 226, w: 28, h: 28, radius: 14, color: 0x141b20 })
     this.indicator = createWidget(widget.FILL_RECT, { ...dot, color: muted })
     this.renderState(this.controller.state)
-    this.nextRead = 0
     this.tickScene()
   },
   tickScene() {
     this.updateScene(this.controller.state)
     const state = this.controller.state
-    if (Date.now() >= this.nextRead && !state.refreshBusy && !state.stopBusy && !state.movementBusy && !state.uncertain) {
-      this.nextRead = Date.now() + (state.travel ? 2500 : 30000)
-      this.controller.refresh()
-    }
+    this.controller.tick()
     this.sceneTimer = setWatchTimeout(() => this.tickScene(), state.travel ? 100 : 500)
   },
   updateScene(state) {
     const now = new Date()
     const light = lighting(now.getHours())
     const { slats: count, label } = watchScene(state, now.getTime(), this.controller.lastCommandAt)
-    if (this.lastLight === light && this.lastCount === count && this.lastLabel === label) return
-    this.lastLabel = label
-    this.reportLabel.setProperty(prop.TEXT, label)
-    this.reportLabel.setProperty(prop.VISIBLE, !!label)
-    this.reportBadge.setProperty(prop.VISIBLE, !!label)
+    const lines = feedback(state, now.getTime(), now.getTime() >= this.controller.activeUntil, label)
+    for (const key of Object.keys(lines)) {
+      if (lines[key] !== this.lastText[key]) this.lines[key].setProperty(prop.TEXT, lines[key])
+    }
+    this.lastText = lines
+    if (this.wasTravelling !== !!state.travel) {
+      this.wasTravelling = !!state.travel
+      this.estimateBackground.setProperty(prop.VISIBLE, this.wasTravelling)
+      this.estimate.setProperty(prop.VISIBLE, this.wasTravelling)
+    }
+    if (this.lastLight === light && this.lastCount === count) return
     const background = count === null ? 'unknown' : light
     if (background !== this.lastBackground) {
       this.background.setProperty(prop.SRC, 'scene/' + background + '.png')
@@ -96,8 +115,6 @@ Page(BasePage({
   },
   renderState(state) {
     if (!this.indicator) return
-    if (state.travel && !this.wasTravelling) this.nextRead = 0
-    this.wasTravelling = !!state.travel
     this.updateScene(state)
     const ready = this.controller.canMove()
     this.indicator.setProperty(prop.MORE, { ...dot, color: indicator(state, ready) })

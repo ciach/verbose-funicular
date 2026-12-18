@@ -4,11 +4,37 @@ A personal Zepp OS Mini App and Python bridge for the A-OK AM45 Plus Block Wi-Fi
 
 **Always-on server setup:** Follow [Run Garage Watch on an Ubuntu server](docs/SERVER.md) to deploy the bridge on `backup.local` with Docker and a permanent Cloudflare hostname.
 
-The template starts in demo mode. The included development package is an earlier build with a placeholder App ID. Build the current rocker UI from `watch/`. The [validation notes](docs/VALIDATION.md) record the original prototype checks.
+## Upgrade to 0.2.0
+
+Keep your existing `backend/.env`, Docker journal volume, bridge settings and Zepp app ID. The included build uses this checkout's ID `1138076`. From the project root, with Node.js 22 installed, run
+
+```bash
+docker compose up -d --build garage-api
+cd watch
+npm ci
+npm run build
+npm run preview
+```
+
+Scan the preview QR code in Zepp Developer Mode. If your registered ID differs, follow section 3 before building.
+
+The top badge shows the raw reported percentage. Tap it to refresh or resume automatic checks. The line below retains the value from the most recent command tap. The shutter animation is an estimate. A newer report can repeat the same percentage and does not prove that the door moved.
+
+After a command response the watch reads immediately, then waits two seconds after each completed read for up to 45 seconds. Normal checks wait 15 seconds. Automatic checks pause after two minutes without interaction. An unknown command outcome still requires inspecting the door and reopening Garage.
+
+**Checked** measures time since the watch received a successful status response. **Report** measures time since the position timestamp. A recent check can return an old motor reading. Missing or invalid times show as `--`. The bridge reuses the online flag for up to ten seconds during polling. Each read fetches position properties and each movement preflight checks connectivity again.
+
+To measure delays on the Docker host with the backend Python dependencies installed, run
+
+```bash
+python3 scripts/check_feedback.py --env-file backend/.env --samples 10 --interval 2
+```
+
+This reads local status only. It prints round-trip time, bridge query duration and report age at query time. It excludes Bluetooth and the phone network. Older bridges show an unknown query duration.
 
 ## What it does
 
-- Up, Stop and Down each send one command on tap. The watch reads status on launch and every 30 seconds while idle.
+- Up, Stop and Down each send one command on tap. The watch reads status on launch and every 15 seconds while active and idle.
 - A side dot shows live readiness (green), demo (blue), connecting or sending (amber), and a blocked or failed operation (red). Detailed telemetry is available through the bridge API.
 - The phone's Zepp app carries network traffic through a Side Service; keep the watch connected to the phone by Bluetooth.
 - A Python service holds the Tuya Client Secret, signs requests, manages access tokens, and limits the app to the configured garage device.
@@ -26,7 +52,7 @@ Stop travels through the same phone, internet, bridge, and Tuya path as other co
 | `fixtures/tuya-specification.json` | Sanitized command/status schema provided by the owner |
 | `docs/COMMANDS.md` | Exact motor mappings and telemetry interpretation |
 | `docs/VALIDATION.md` | Recorded verification and remaining hardware checks |
-| `release/garage-watch-development.zab` | Compiled development package using a placeholder Zepp app ID |
+| `release/garage-watch-development.zab` | Compiled development package for Zepp app ID `1138076` |
 | `compose.yaml` | One backend process with a persistent journal volume |
 
 The request path is: watch Mini App, then Bluetooth to Zepp on the phone, then HTTPS to the bridge, then the Tuya cloud, and finally the motor's existing Wi-Fi connection. The watch does not independently connect to the motor or to the internet in this implementation.
@@ -116,7 +142,7 @@ Expect `tuya True False` with the motor online. Once pending commands have settl
 
 ## 3. Build and install the watch Mini App
 
-Use **Node.js 22** and npm. The Zepp CLI is pinned in the project; no global install is needed. The official build passed with Node 22.23.5. This CLI's loader failed under the provided Node 24 runtime, so use the verified Node 22 version for building.
+Use **Node.js 22** and npm. The Zepp CLI is pinned in the project; no global install is needed. The official build passed with Node 22.24.0. This CLI's loader failed under the provided Node 24 runtime, so use the verified Node 22 version for building.
 
 ```bash
 cd watch
@@ -126,7 +152,7 @@ npm test
 npm run build
 ```
 
-Replace `YOUR_ZEPP_APP_ID` with the Mini App ID allocated to your own Zepp developer account. That account is separate from Tuya. The included development package uses placeholder ID `1000001`; rebuild with your own ID before installation. See `watch/README.md` for details.
+Replace `YOUR_ZEPP_APP_ID` with the Mini App ID allocated to your own Zepp developer account. That account is separate from Tuya. Skip the ID change if your registered ID is already in the manifest. See `watch/README.md` for details.
 
 For the official development installation flow:
 
@@ -134,7 +160,7 @@ For the official development installation flow:
 npm run preview
 ```
 
-Use the QR code generated by Zeus with the Zepp app's Developer Mode. Complete any Zepp developer login requested by the CLI. The watch is targeted at the Active Max device sources `10813697` and `10813699` and a 480 x 480 display. The package's app ID is a development placeholder until replaced with your own registered ID.
+Use the QR code generated by Zeus with the Zepp app's Developer Mode. Complete any Zepp developer login requested by the CLI. The watch is targeted at the Active Max device sources `10813697` and `10813699` and a 480 x 480 display.
 
 Open the Mini App's settings in Zepp and set:
 

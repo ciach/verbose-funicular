@@ -46,3 +46,32 @@ export function watchScene(state, now, lastCommandAt) {
     label: travel.action === 'stop' ? 'Awaiting motor report' : 'Estimated movement',
   }
 }
+
+function age(now, stamp) {
+  if (!Number.isFinite(stamp) || stamp > now) return '--'
+  const seconds = Math.floor((now - stamp) / 1000)
+  if (seconds < 1000) return seconds + 's'
+  if (seconds < 3600) return Math.floor(seconds / 60) + 'm'
+  if (seconds < 86400) return Math.floor(seconds / 3600) + 'h'
+  return Math.floor(seconds / 86400) + 'd'
+}
+
+export function feedback(state, now, paused, sceneLabel) {
+  const r = state.remote
+  const percent = value => value == null ? '--' : value + '%'
+  let message = state.message
+  if (state.uncertain) message = 'Check door and reopen app'
+  else if (state.phase === 'sending') message = state.message
+  else if (state.connectionError) message = 'Read failed - tap report'
+  else if (r && r.motor_fault) message = 'Motor fault'
+  else if (r && !r.online) message = 'Motor unreachable'
+  else if (paused) message = 'Paused - tap report'
+  else if (r && r.mode === 'tuya' && !r.live_commands_enabled) message = 'Live controls disabled'
+  else if (!state.action && sceneLabel) message = sceneLabel
+  return {
+    report: (r && r.mode === 'mock' ? 'Demo ' : '') + 'Reported ' + percent(r && r.position_percent),
+    before: state.action ? 'Before command: ' + percent(state.before) : 'Tap report to refresh',
+    message,
+    ages: 'Checked ' + age(now, state.checkedAt) + ' / Report ' + age(now, r ? Date.parse(r.observed_at) : NaN),
+  }
+}

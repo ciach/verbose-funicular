@@ -64,6 +64,8 @@ class TuyaClient:
         self._token = ""
         self._token_expires = 0.0
         self._token_lock = asyncio.Lock()
+        self._online_until = 0.0
+        self._online: bool | None = None
 
     async def close(self) -> None:
         await self.http.aclose()
@@ -122,15 +124,24 @@ class TuyaClient:
         token = await self.access_token()
         return await self._signed_request(method, path, payload, token=token)
 
-    async def snapshot(self) -> tuple[bool | None, list[dict[str, Any]]]:
-        device_id = self.settings.tuya_device_id
-        details, state = await asyncio.gather(
-            self.request("GET", f"/v2.0/cloud/thing/{device_id}"),
-            self.request("GET", f"/v2.0/cloud/thing/{device_id}/shadow/properties"),
-        )
+    async def _read_online(self, fresh: bool) -> bool | None:
+        started = time.monotonic()
+        if not fresh and started < self._online_until:
+            return self._online
+        details = await self.request("GET", f"/v2.0/cloud/thing/{self.settings.tuya_device_id}")
         online = details.get("is_online") if isinstance(details, dict) else None
         if type(online) is not bool:
             online = None
+        # A slower, older response must not supersede a newer check.
+        if started + 10 >= self._online_until:
+            self._online, self._online_until = online, started + 10
+        return online
+
+    async def snapshot(self, *, fresh_online: bool = False) -> tuple[bool | None, list[dict[str, Any]]]:
+        online, state = await asyncio.gather(
+            self._read_online(fresh_online),
+            self.request("GET", f"/v2.0/cloud/thing/{self.settings.tuya_device_id}/shadow/properties"),
+        )
         properties = state.get("properties") if isinstance(state, dict) else None
         if not isinstance(properties, list):
             raise TuyaError("Tuya returned an invalid property response.")
